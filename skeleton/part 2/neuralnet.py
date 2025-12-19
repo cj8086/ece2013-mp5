@@ -44,21 +44,29 @@ class NeuralNet(nn.Module):
         """
         super(NeuralNet, self).__init__()
         self.loss_fn = loss_fn
-        raise NotImplementedError("You need to write this part!")
+        self.network = nn.Sequential(
+            nn.Linear(in_size, 32),
+            nn.ReLU(),
+            nn.Linear(32, out_size),
+        )
+        self.optimizer = optim.Adam(self.parameters(), lr=lrate)
 
-    # def set_parameters(self, params):
-    #     """ Sets the parameters of your network.
+    def set_parameters(self, params):
+        """Sets the parameters of your network.
 
-    #     @param params: a list of tensors containing all parameters of the network
-    #     """
-    #     raise NotImplementedError("You need to write this part!")
+        @param params: a list of tensors containing all parameters of the network
+        """
+        net_params = list(self.parameters())
+        assert len(params) == len(net_params), "Number of parameters doesn't match"
+        for param, net_param in zip(params, net_params):
+            net_param.data = param.data
 
-    # def get_parameters(self):
-    #     """ Gets the parameters of your network.
+    def get_parameters(self):
+        """Gets the parameters of your network.
 
-    #     @return params: a list of tensors containing all parameters of the network
-    #     """
-    #     raise NotImplementedError("You need to write this part!")
+        @return params: a list of tensors containing all parameters of the network
+        """
+        return list(self.parameters())
 
     def forward(self, x):
         """Performs a forward pass through your neural net (evaluates f(x)).
@@ -66,8 +74,7 @@ class NeuralNet(nn.Module):
         @param x: an (N, in_size) Tensor
         @return y: an (N, out_size) Tensor of output from the network
         """
-        raise NotImplementedError("You need to write this part!")
-        return torch.ones(x.shape[0], 1)
+        return self.network(x)
 
     def step(self, x, y):
         """
@@ -77,8 +84,12 @@ class NeuralNet(nn.Module):
         @param y: an (N,) Tensor
         @return L: total empirical risk (mean of losses) at this timestep as a float
         """
-        raise NotImplementedError("You need to write this part!")
-        return 0.0
+        self.optimizer.zero_grad()
+        yhat = self.forward(x)
+        loss = self.loss_fn(yhat, y)
+        loss.backward()
+        self.optimizer.step()
+        return loss.item()
 
 
 def fit(train_set, train_labels, dev_set, n_iter, batch_size=100):
@@ -97,5 +108,29 @@ def fit(train_set, train_labels, dev_set, n_iter, batch_size=100):
     @return yhats: an (M,) NumPy array of binary labels for dev_set
     @return net: a NeuralNet object
     """
-    raise NotImplementedError("You need to write this part!")
-    return [], [], None
+    train_mean = train_set.mean(dim=0, keepdim=True)
+    train_std = train_set.std(dim=0, keepdim=True)
+    train_set_normalized = (train_set - train_mean) / train_std
+    dev_set_normalized = (dev_set - train_mean) / train_std
+
+    in_size = train_set.shape[1]
+    out_size = 2
+    lrate = 0.001
+    loss_fn = nn.CrossEntropyLoss()
+    net = NeuralNet(lrate, loss_fn, in_size, out_size)
+
+    losses = []
+
+    for i in range(n_iter):
+        indices = torch.randperm(train_set.shape[0])
+        selected_indices = indices[:batch_size]
+        batch_x = train_set_normalized[selected_indices]
+        batch_y = train_labels[selected_indices]
+        batch_loss = net.step(batch_x, batch_y)
+        losses.append(batch_loss)
+
+    with torch.no_grad():
+        dev_outputs = net.forward(dev_set_normalized)
+        yhats = torch.argmax(dev_outputs, dim=1).numpy()
+
+    return losses, yhats, net
