@@ -17,6 +17,7 @@ files and classes when code is run, so be careful to not modify anything else.
 """
 
 import numpy as np
+import matplotlib.pyplot as plt
 
 import torch
 import torch.nn as nn
@@ -132,5 +133,15 @@ def fit(train_set, train_labels, dev_set, n_iter, batch_size=100):
     with torch.no_grad():
         dev_outputs = net.forward(dev_set_normalized)
         yhats = torch.argmax(dev_outputs, dim=1).numpy()
+
+    plt.figure(figsize=(10, 6))
+    plt.plot(range(1, n_iter + 1), losses, label="Training Loss")
+    plt.xlabel("Epochs")
+    plt.ylabel("Loss")
+    plt.title("Epochs vs Losses")
+    plt.legend()
+    plt.grid(True)
+    plt.savefig("loss_plot.png")
+    plt.close()
 
     return losses, yhats, net
